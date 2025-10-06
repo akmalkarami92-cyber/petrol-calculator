@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RON 95 Subsidy Calculator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .card {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        /* Custom gradient for the Savings display */
+        .savings-bg {
+            background-image: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <!-- Calculator Container -->
+    <div class="w-full max-w-lg bg-white card rounded-2xl p-6 md:p-8">
+        <h1 class="text-3xl font-bold text-gray-800 mb-2 text-center">RON 95 Cost Analyzer</h1>
+        <p class="text-center text-gray-500 mb-6">Calculate costs and subsidy savings based on volume or amount spent.</p>
+
+        <!-- Price Configuration Panel -->
+        <div id="price-config" class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+            <h2 class="text-lg font-semibold text-gray-700 mb-3">1. Set Current Prices (per Liter)</h2>
+            <div class="flex flex-col sm:flex-row gap-4">
+                <div>
+                    <label for="subsidizedPrice" class="block text-sm font-medium text-gray-600">Subsidized Price</label>
+                    <input type="number" id="subsidizedPrice" value="1.99" step="0.01" oninput="calculateCosts()" class="w-full mt-1 p-2 border border-blue-400 rounded-lg focus:ring-blue-500 focus:border-blue-500 text-lg">
+                </div>
+                <div>
+                    <label for="unsubsidizedPrice" class="block text-sm font-medium text-gray-600">Unsubsidized Price (Market)</label>
+                    <input type="number" id="unsubsidizedPrice" value="2.60" step="0.01" oninput="calculateCosts()" class="w-full mt-1 p-2 border border-red-400 rounded-lg focus:ring-red-500 focus:border-red-500 text-lg">
+                </div>
+            </div>
+            <p class="text-xs text-gray-500 mt-2">Update these values to your local currency (e.g., MYR).</p>
+        </div>
+
+        <!-- Input Mode Selector -->
+        <div class="mb-4">
+            <label class="block text-xl font-medium text-gray-700 mb-3">2. Choose Input Method</label>
+            <div class="flex rounded-lg bg-gray-200 p-1">
+                <button id="modeVolumeBtn" onclick="setInputMode('volume')" class="flex-1 py-2 text-center text-sm font-semibold rounded-lg transition duration-150 bg-indigo-600 text-white">Enter Volume (Liters)</button>
+                <button id="modeAmountBtn" onclick="setInputMode('amount')" class="flex-1 py-2 text-center text-sm font-semibold rounded-lg transition duration-150 text-gray-700 hover:bg-gray-300">Enter Amount (RM)</button>
+            </div>
+        </div>
+        
+        <!-- Input Fields Container (Dynamically Toggled) -->
+        <div id="input-container" class="mb-8">
+            <!-- Volume Input (Initial Default) -->
+            <div id="volumeInputGroup">
+                <label for="petrolVolume" class="block text-xl font-medium text-gray-700 mb-3">Volume (Liters)</label>
+                <input type="number" id="petrolVolume" value="0" min="0" step="1" oninput="calculateCosts()" class="w-full p-4 border-4 border-indigo-500 rounded-xl text-3xl text-center font-extrabold focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out">
+            </div>
+
+            <!-- Amount Input (Initially Hidden) -->
+            <div id="amountInputGroup" class="hidden">
+                <label for="amountSpent" class="block text-xl font-medium text-gray-700 mb-3">Amount Spent (RM)</label>
+                <input type="number" id="amountSpent" value="0" min="0" step="1" oninput="calculateCosts()" class="w-full p-4 border-4 border-indigo-500 rounded-xl text-3xl text-center font-extrabold focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out">
+                <p class="text-sm text-gray-500 mt-2 text-center">This is the amount you pay at the subsidized price.</p>
+            </div>
+        </div>
+
+        <!-- Results Display Grid -->
+        <h2 class="text-lg font-semibold text-gray-700 mb-3">3. Calculation Results</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            
+            <!-- Volume Received Card (Only useful in Amount Mode) -->
+            <div id="volumeReceivedCard" class="p-5 bg-yellow-50 rounded-xl border-l-4 border-yellow-500 hidden md:block">
+                <p class="text-sm font-medium text-yellow-600">Calculated Volume Received</p>
+                <div class="text-3xl font-bold text-yellow-800 mt-1 flex items-baseline">
+                    <span id="volumeReceived">0.00</span>
+                    <span class="text-xl ml-1">Liters</span>
+                </div>
+            </div>
+
+            <!-- Subsidized Cost Card -->
+            <div class="p-5 bg-blue-50 rounded-xl border-l-4 border-blue-500">
+                <p class="text-sm font-medium text-blue-600" id="subsidizedCostLabel">Cost Paid (With Subsidy)</p>
+                <div class="text-3xl font-bold text-blue-800 mt-1 flex items-baseline">
+                    <span class="text-xl mr-1">MYR</span>
+                    <span id="subsidizedCost">0.00</span>
+                </div>
+            </div>
+
+            <!-- Unsubsidized Cost Card -->
+            <div class="p-5 bg-red-50 rounded-xl border-l-4 border-red-500">
+                <p class="text-sm font-medium text-red-600">Market Value for Volume Received</p>
+                <div class="text-3xl font-bold text-red-800 mt-1 flex items-baseline">
+                    <span class="text-xl mr-1">MYR</span>
+                    <span id="unsubsidizedCost">0.00</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Total Subsidy Savings -->
+        <div class="mt-6 p-6 savings-bg rounded-xl text-white text-center">
+            <p class="text-lg font-medium opacity-90">Total Subsidy Savings</p>
+            <div class="text-5xl font-extrabold mt-1 flex justify-center items-baseline">
+                <span class="text-2xl mr-2">MYR</span>
+                <span id="totalSavings">0.00</span>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let currentInputMode = 'volume'; // 'volume' or 'amount'
+
+        /**
+         * Toggles the visible input field and updates the mode button styling.
+         * @param {string} mode - 'volume' or 'amount'.
+         */
+        function setInputMode(mode) {
+            currentInputMode = mode;
+            const volumeGroup = document.getElementById('volumeInputGroup');
+            const amountGroup = document.getElementById('amountInputGroup');
+            const volumeBtn = document.getElementById('modeVolumeBtn');
+            const amountBtn = document.getElementById('modeAmountBtn');
+            const subsidizedCostLabel = document.getElementById('subsidizedCostLabel');
+
+            // Toggle visibility of input groups
+            volumeGroup.classList.toggle('hidden', mode !== 'volume');
+            amountGroup.classList.toggle('hidden', mode !== 'amount');
+
+            // Update button styles
+            volumeBtn.classList.toggle('bg-indigo-600', mode === 'volume');
+            volumeBtn.classList.toggle('text-white', mode === 'volume');
+            volumeBtn.classList.toggle('text-gray-700', mode !== 'volume');
+            volumeBtn.classList.toggle('hover:bg-gray-300', mode !== 'volume');
+
+            amountBtn.classList.toggle('bg-indigo-600', mode === 'amount');
+            amountBtn.classList.toggle('text-white', mode === 'amount');
+            amountBtn.classList.toggle('text-gray-700', mode !== 'amount');
+            amountBtn.classList.toggle('hover:bg-gray-300', mode !== 'amount');
+            
+            // Update Subsidized Cost label for clarity
+            subsidizedCostLabel.textContent = mode === 'amount' ? 'Amount Paid (Subsidized)' : 'Cost (With Subsidy)';
+
+            calculateCosts(); // Recalculate when mode changes
+        }
+
+        /**
+         * Calculates the cost of petrol for subsidized and unsubsidized rates
+         * and determines the total subsidy savings based on the current input mode.
+         */
+        function calculateCosts() {
+            // 1. Get rates and input values
+            const subsidizedRate = parseFloat(document.getElementById('subsidizedPrice').value) || 0;
+            const unsubsidizedRate = parseFloat(document.getElementById('unsubsidizedPrice').value) || 0;
+            const volumeInput = parseFloat(document.getElementById('petrolVolume').value) || 0;
+            const amountInput = parseFloat(document.getElementById('amountSpent').value) || 0;
+
+            let volume = 0;
+            let subsidizedCost = 0;
+            let unsubsidizedCost = 0;
+            let totalSavings = 0;
+
+            // 2. Perform validation checks
+            if (subsidizedRate <= 0 || unsubsidizedRate <= 0 || (currentInputMode === 'volume' && volumeInput < 0) || (currentInputMode === 'amount' && amountInput < 0)) {
+                 // Clear results if rates are invalid or input is negative
+                 volume = 0;
+                 subsidizedCost = 0;
+                 unsubsidizedCost = 0;
+                 totalSavings = 0;
+                 if (subsidizedRate <= 0 || unsubsidizedRate <= 0) {
+                     document.getElementById('volumeReceived').textContent = 'N/A';
+                 }
+            } else {
+                // 3. Calculation based on mode
+                if (currentInputMode === 'volume') {
+                    // MODE: VOLUME
+                    volume = volumeInput;
+                    subsidizedCost = volume * subsidizedRate;
+                    unsubsidizedCost = volume * unsubsidizedRate;
+                    
+                    // Hide the volume received card as it's redundant
+                    document.getElementById('volumeReceivedCard').classList.add('hidden');
+                } else { 
+                    // MODE: AMOUNT (RM)
+                    subsidizedCost = amountInput; 
+                    
+                    // Calculate the volume received based on the amount paid at the subsidized rate
+                    volume = subsidizedCost / subsidizedRate;
+
+                    // Calculate what that same volume would cost at the unsubsidized rate
+                    unsubsidizedCost = volume * unsubsidizedRate;
+                    
+                    // Show the calculated volume received
+                    document.getElementById('volumeReceivedCard').classList.remove('hidden');
+                }
+
+                // Final Savings Calculation (Applies to both modes)
+                totalSavings = unsubsidizedCost - subsidizedCost;
+            }
+            
+            // 4. Update Display
+            document.getElementById('volumeReceived').textContent = formatCurrency(volume);
+            document.getElementById('subsidizedCost').textContent = formatCurrency(subsidizedCost);
+            document.getElementById('unsubsidizedCost').textContent = formatCurrency(unsubsidizedCost);
+            document.getElementById('totalSavings').textContent = formatCurrency(totalSavings);
+        }
+
+        /**
+         * Formats a number to two decimal places.
+         * @param {number} value - The number to format.
+         * @returns {string} The formatted currency string.
+         */
+        function formatCurrency(value) {
+            return value.toFixed(2);
+        }
+
+        // Initialize setup and calculation on load
+        window.onload = () => {
+            // Set initial mode to 'volume' and calculate
+            setInputMode('volume'); 
+        };
+    </script>
+</body>
+</html>
